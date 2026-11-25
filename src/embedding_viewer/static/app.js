@@ -174,6 +174,12 @@ linkGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX
 const linkLines = new THREE.LineSegments(linkGeom, new THREE.LineBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
 linkLines.frustumCulled = false;
 scene.add(linkLines);
+const MAX_COUPLES = 2000;
+const coupleGeom = new THREE.BufferGeometry();
+coupleGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_COUPLES * 6), 3).setUsage(THREE.DynamicDrawUsage));
+const coupleLines = new THREE.LineSegments(coupleGeom, new THREE.LineBasicMaterial({ color: '#ff7eb6', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+coupleLines.frustumCulled = false;
+scene.add(coupleLines);
 
 // ---------------------------------------------------------------------------
 // State
@@ -453,7 +459,7 @@ function click(e) {
   const i = pick(e.clientX, e.clientY);
   if (i == null) return;
   stopTour();
-  if (e.shiftKey && S.selected != null && i !== S.selected) matchmaker(S.selected, i);
+  if (e.shiftKey && S.selected != null && i !== S.selected) between(S.selected, i);
   else select(i);
 }
 
@@ -468,8 +474,9 @@ function setStates() {
   if (S.partner != null) st.setX(S.partner, 2);
   if (S.selected != null) st.setX(S.selected, 2);
   for (const i of S.group || []) st.setX(i, 1);
+  for (const c of S.couples || []) { if (st.getX(c.a) < 1) st.setX(c.a, 1); if (st.getX(c.b) < 1) st.setX(c.b, 1); }
   st.needsUpdate = true;
-  fishMaterial.uniforms.uFocus.value = (S.hits.length || S.neighbors.length || S.group?.length || S.selected != null) ? 1 : 0;
+  fishMaterial.uniforms.uFocus.value = (S.hits.length || S.neighbors.length || S.group?.length || S.couples?.length || S.selected != null) ? 1 : 0;
 }
 function highlightGroup(label, filter) {
   clearAll({ keepPanels: false });
@@ -482,7 +489,7 @@ function highlightGroup(label, filter) {
   caption(label, `${S.group.length} fish`, 2500);
 }
 function clearAll({ keepPanels = false } = {}) {
-  S.selected = null; S.partner = null; S.hits = []; S.neighbors = []; S.group = []; S.lurePos = null;
+  S.selected = null; S.partner = null; S.hits = []; S.neighbors = []; S.group = []; S.lurePos = null; S.couples = [];
   lure.visible = false;
   if (S.attrs.aState) setStates();
   if (!keepPanels) { $('#detail').classList.add('hidden'); $('#results').classList.add('hidden'); }
@@ -494,7 +501,7 @@ function clearAll({ keepPanels = false } = {}) {
 const seaApi = (path, body) => api(`/api/sea/${encodeURIComponent(S.seaName)}/${path}`, body);
 
 function showHits(title, sub, hits, position) {
-  S.hits = hits;
+  S.hits = hits; S.couples = [];
   S.lurePos = position ? new THREE.Vector3(...position) : null;
   lure.visible = !!S.lurePos;
   if (S.lurePos) lure.position.copy(S.lurePos);
@@ -509,7 +516,11 @@ function showHits(title, sub, hits, position) {
 }
 function hitRow(h) {
   const f = S.fish[h.id];
-  const li = el('li', 'hit', `<span class="who"><b>${esc(f.name)}</b>, ${f.age} · ${esc(f.municipality)}</span><span class="score">${h.score.toFixed(3)}</span><span class="line">${esc(f.tagline)}</span>`);
+  const score = h.compat != null
+    ? `<span class="score" title="similarity ${h.sim.toFixed(3)} · score ${h.score.toFixed(2)}">💘 ${Math.round(h.compat)}%</span>`
+    : `<span class="score">${h.score.toFixed(3)}</span>`;
+  const extra = h.compat != null ? `<span class="line match">Δ ${h.age_gap} y · ${Math.round(h.km)} km · ${esc(f.occupation)}</span>` : '';
+  const li = el('li', 'hit', `<span class="who"><b>${esc(f.name)}</b>, ${f.age} · ${esc(f.municipality)}</span>${score}${extra}<span class="line">${esc(f.tagline)}</span>`);
   li.onclick = () => select(h.id, { keepHits: true });
   li.onmouseenter = () => { S.attrs.aState.setX(h.id, 2); S.attrs.aState.needsUpdate = true; };
   li.onmouseleave = () => setStates();
@@ -573,14 +584,84 @@ $('#nudge').addEventListener('submit', async (e) => {
   } catch (err) { caption('Nudge failed', err.message, 4000); }
 });
 
-async function matchmaker(a, b) {
+// ---- Matchmaking -------------------------------------------------------------
+function matchPrefs() {
+  return {
+    looking_for: $('#mm-looking').value,
+    age_weight: +$('#mm-age').value,
+    distance_weight: +$('#mm-dist').value,
+    singles_only: $('#mm-singles').checked,
+  };
+}
+const weightWord = (w) => (w === 0 ? 'ignored' : w <= 0.5 ? 'a little' : w <= 1.5 ? 'matters' : w <= 3 ? 'a lot' : 'crucial');
+for (const id of ['mm-age', 'mm-dist']) {
+  const update = () => { $(`#${id}-val`).textContent = weightWord(+$('#' + id).value); };
+  $('#' + id).addEventListener('input', update); update();
+}
+async function findPartners(i = S.selected) {
+  if (i == null) return;
+  const f = S.fish[i];
+  try {
+    const r = await seaApi('partners', { id: i, k: 12, ...matchPrefs() });
+    S.neighbors = []; S.partner = null; S.selected = i;
+    const p = matchPrefs();
+    const note = r.single ? '' : ` <span class="muted">(${esc(f.name.split(' ')[0])} is not single, but a fish can dream)</span>`;
+    showHits('💘 Partners', `Best matches for <b>${esc(f.name)}</b>, ${f.age}, ${esc(f.municipality)} · age ${weightWord(p.age_weight)}, distance ${weightWord(p.distance_weight)}${note}`, r.hits, null);
+    if (!r.hits.length) $('#results-sub').innerHTML += '<br>Nobody fits these settings.';
+  } catch (err) { caption('Partner search failed', err.message, 4000); }
+}
+$('#find-partner').onclick = () => findPartners();
+
+async function matchmakingNight() {
+  stopTour();
+  const btn = $('#mm-night');
+  btn.disabled = true; btn.textContent = 'Pairing everyone…';
+  try {
+    const r = await seaApi('matchmaking', matchPrefs());
+    clearAll();
+    S.couples = r.couples;
+    setStates();
+    const st = r.stats;
+    $('#results-title').textContent = '💘 Couples';
+    $('#results-sub').innerHTML = st.couples
+      ? `${st.couples} couples from ${st.men} men and ${st.women} women.<br>`
+        + `Average age gap <b>${st.matched.age_gap} y</b> (random pairs ${st.random.age_gap} y), `
+        + `distance <b>${Math.round(st.matched.km)} km</b> (random ${Math.round(st.random.km)} km).`
+      : 'Nobody to pair with these settings.';
+    const list = $('#results-list');
+    list.innerHTML = '';
+    for (const c of r.couples.slice(0, 40)) {
+      const a = S.fish[c.a], b = S.fish[c.b];
+      const li = el('li', 'hit', `<span class="who"><b>${esc(a.name)}</b> ${a.age} &amp; <b>${esc(b.name)}</b> ${b.age}</span>`
+        + `<span class="score">💘 ${Math.round(c.compat)}%</span><span class="line match">${esc(a.municipality)} ↔ ${esc(b.municipality)} · ${Math.round(c.km)} km · Δ ${c.age_gap} y</span>`);
+      li.onclick = () => showCouple(c);
+      list.append(li);
+    }
+    $('#results').classList.remove('hidden');
+    flyTo(HOME.pos, HOME.look);
+    caption('💘 Matchmaking night', `${st.couples || 0} couples found`, 3500);
+  } catch (err) { caption('Matchmaking failed', err.message, 4000); }
+  btn.disabled = false; btn.textContent = '💘 Matchmaking night: pair everyone';
+}
+async function showCouple(c) {
+  const keep = S.couples;
+  await select(c.a, { keepHits: true });
+  S.couples = keep; S.partner = c.b; S.neighbors = [];
+  setStates();
+  const mid = new THREE.Vector3(...S.fish[c.a].p).add(new THREE.Vector3(...S.fish[c.b].p)).multiplyScalar(0.5);
+  const span = new THREE.Vector3(...S.fish[c.a].p).distanceTo(new THREE.Vector3(...S.fish[c.b].p));
+  flyToward(mid, Math.max(14, span * 0.9));
+}
+$('#mm-night').onclick = matchmakingNight;
+
+async function between(a, b) {
   S.partner = b;
   const fa = S.fish[a], fb = S.fish[b];
   try {
     const r = await seaApi('blend', { a, b, k: 12 });
     S.neighbors = [];
-    showHits('Matchmaker', `Who lives between <b>${esc(fa.name)}</b> and <b>${esc(fb.name)}</b>?`, r.hits, r.position);
-  } catch (err) { caption('Matchmaker failed', err.message, 4000); }
+    showHits('In between', `Who lives between <b>${esc(fa.name)}</b> and <b>${esc(fb.name)}</b>?`, r.hits, r.position);
+  } catch (err) { caption('In-between search failed', err.message, 4000); }
 }
 
 // Currents: colour the sea along a semantic axis.
@@ -711,6 +792,15 @@ function drawLinks() {
   attr.needsUpdate = true;
   linkGeom.setDrawRange(0, n);
   linkLines.visible = n > 0;
+  // Matchmaking night: a pink thread between every couple.
+  const cs = S.selected == null ? (S.couples || []) : [], ca = coupleGeom.attributes.position, m = Math.min(cs.length, MAX_COUPLES);
+  for (let i = 0; i < m; i++) {
+    const p = fishPos(cs[i].a), q = fishPos(cs[i].b);
+    ca.setXYZ(2 * i, p.x, p.y, p.z); ca.setXYZ(2 * i + 1, q.x, q.y, q.z);
+  }
+  ca.needsUpdate = true;
+  coupleGeom.setDrawRange(0, 2 * m);
+  coupleLines.visible = m > 0;
 }
 
 let captionTimer;
@@ -728,7 +818,7 @@ function caption(title, sub = '', ms = 3000) {
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => {
   $('#' + b.dataset.close).classList.add('hidden');
   if (b.dataset.close === 'detail') { S.selected = null; S.partner = null; S.neighbors = []; }
-  if (b.dataset.close === 'results') { S.hits = []; S.lurePos = null; lure.visible = false; }
+  if (b.dataset.close === 'results') { S.hits = []; S.lurePos = null; lure.visible = false; S.couples = []; }
   setStates();
 };
 for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => {

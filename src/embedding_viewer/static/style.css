@@ -79,12 +79,19 @@ form.inline { display: flex; gap: 6px; }
 form.inline input { flex: 1; }
 form.stack { display: grid; gap: 6px; margin-bottom: 8px; }
 
-#tools { left: 14px; bottom: 14px; width: 300px; }
+#tools { left: 14px; bottom: 14px; width: 330px; }
 .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
-.tabs button { flex: 1; font-size: 12px; background: transparent; }
+.tabs button { flex: 1; font-size: 11.5px; padding: 6px 4px; background: transparent; }
 .tabs button.active { background: rgba(110, 231, 240, 0.2); }
 .wide { width: 100%; }
 ol.compact { max-height: 18vh; overflow: auto; }
+button.love { background: rgba(255, 126, 182, 0.2); border-color: rgba(255, 126, 182, 0.35); margin: 8px 0 2px; }
+button.love:hover { background: rgba(255, 126, 182, 0.35); }
+button:disabled { opacity: 0.6; cursor: wait; }
+#tab-matchmaking label { justify-content: space-between; white-space: nowrap; }
+#tab-matchmaking input[type=range] { flex: 1; accent-color: #ff7eb6; }
+#tab-matchmaking .val { width: 58px; text-align: right; color: var(--ink); }
+.hit .line.match { color: #ffb3d1; }
 #tab-help td { padding: 3px 6px 3px 0; }
 
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }

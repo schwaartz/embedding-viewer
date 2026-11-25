@@ -29,11 +29,35 @@ The build reuses the dataset parquet that `../anlp-project` already cached. It f
 | **Meet a fish** | Click a fish to see its full persona, hobbies and nearest neighbours. Lines connect it to its neighbours. |
 | **Cast a lure** | Describe someone ("a retired teacher who goes birdwatching in the Ardennes"). The query is embedded, the best matches light up and a lure appears where the query would live in the sea. |
 | **Like X, but…** | In a fish's panel, nudge its embedding with text ("…more into heavy metal") and see who you end up with: `normalize(v_fish + 0.8·v_text)`. |
-| **Matchmaker** | `Shift`+click a second fish to find who lives *between* the two (the midpoint of both embeddings). |
+| **In between** | `Shift`+click a second fish to find who lives *between* the two (the midpoint of both embeddings). |
+| **Find a partner** | In a fish's panel: the best partners by embedding similarity, close in age and living nearby. Each match shows a compatibility %, the age gap and the distance. |
+| **Matchmaking night** | Pairs every (single) man with a woman so that the summed compatibility is maximal (Hungarian algorithm), and draws a pink thread between each couple. Shows average age gap and distance compared with random pairs. |
 | **Currents** | Colour the whole sea along a semantic axis, `sim(·, "sporty") − sim(·, "bookish")`, to see whether that direction follows the layout. Presets are included. |
 | **Schools** | K-means clusters, named by over-represented words, with demographic traits shown. Colour by region, age, sex, education, occupation, etc. Click a legend entry to highlight that group. |
 | **Curiosities** | The loneliest fish (lowest mean similarity to its 10 nearest neighbours) and the closest twins. |
 | **Guided tour** | `T` swims from school to school with captions. Useful as a hands-free demo. |
+
+## Matchmaking
+
+Settings are in the *Matchmaking* tab: who you are looking for (opposite sex, same sex, anyone),
+how much the **age gap** and the **distance** matter, and *singles only* (excludes `Partnered`
+and cohabiting personas). The score is
+
+```
+score  = z(cos) − w_age · (Δage / 5 y)² − w_dist · (km / 30 km)
+compat = sigmoid(score)
+```
+
+`z(cos)` is the cosine similarity standardised over random pairs, because the raw cosines of
+the base model are all bunched between 0.85 and 0.95. With weight 1 (*matters*), a 5-year gap
+costs as much as one standard deviation of similarity, and so does 30 km. The age penalty is
+quadratic, so large gaps are punished hard. Distances are great-circle distances between
+municipality centres. The coordinates come from Wikidata (CC0) and are stored in
+`resources/be_municipalities.json`; all 581 municipalities in the dataset are covered. Six of them
+were added by hand.
+
+With the base model and default settings, matchmaking night pairs 626 couples with an average
+age gap of about 3 years and about 20 km apart, against 23 years and 78 km for random pairs.
 
 ## Plugging in the fine-tuned model
 
@@ -67,7 +91,9 @@ src/embedding_viewer/
   data.py      parquet sampling, name extraction, document formatting
   embed.py     sentence-transformers wrapper + model presets
   build.py     embed → UMAP 3D → k-means schools → seas/<name>/
-  server.py    FastAPI: /api/sea/{name}/{search,nudge,blend,current,persona,curiosities}
+  matchmaking.py  partner score, best partners, optimal pairing
+  geo.py       municipality coordinates + haversine distance
+  server.py    FastAPI: /api/sea/{name}/{search,nudge,blend,current,persona,curiosities,partners,matchmaking}
   cli.py       `sea build | arrange | serve`
   static/      three.js front end (no build step; three.js is vendored)
 tests/         fast tests with a synthetic sea and a stub embedder
@@ -93,7 +119,7 @@ uv run pytest
 
 ## Ideas for later
 
-- A dating-app mode, where the user describes themselves and is placed in the sea.
+- A dating-app mode, where the user describes themselves, is placed in the sea, and gets matched with the partner settings.
 - A job-matching mode, with vacancies as a second kind of creature in the same space.
 - Morphing between the `en` and `nl` translations of the same personas, to see how multilingual
   the space is.
