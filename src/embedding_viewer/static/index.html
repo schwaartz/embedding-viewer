@@ -59,17 +59,20 @@
     <details id="d-more"><summary>Full persona</summary><div id="d-narratives"></div></details>
     <h3>Nearest neighbours</h3>
     <ol id="d-neighbors"></ol>
+    <button id="find-partner" class="wide love">💘 Find <span class="d-first"></span> a partner</button>
     <h3>Like <span class="d-first"></span>, but…</h3>
     <form id="nudge" class="inline">
       <input id="nudge-input" type="text" placeholder="…more into heavy metal">
       <button type="submit">Swim</button>
     </form>
-    <p class="muted small">Tip: <kbd>Shift</kbd>+click another fish to find who lives <em>between</em> them.</p>
+    <p class="muted small">Tip: <kbd>Shift</kbd>+click another fish to find who lives <em>between</em> them.
+      Partner settings are in the <em>Matchmaking</em> tab.</p>
   </aside>
 
   <section id="tools" class="panel">
     <div class="tabs">
       <button data-tab="currents" class="active">Currents</button>
+      <button data-tab="matchmaking">Matchmaking</button>
       <button data-tab="curiosities">Curiosities</button>
       <button data-tab="help">Controls</button>
     </div>
@@ -80,6 +83,26 @@
         <button type="submit">Let it flow</button>
       </form>
       <div id="current-presets" class="chips"></div>
+    </div>
+    <div id="tab-matchmaking" class="tab hidden">
+      <div class="stack small">
+        <label>Looking for
+          <select id="mm-looking">
+            <option value="opposite">the opposite sex</option>
+            <option value="same">the same sex</option>
+            <option value="any">anyone</option>
+          </select>
+        </label>
+        <label title="With 'matters', a 5-year gap costs as much as one standard deviation of embedding similarity; the cost grows quadratically.">
+          Age gap <input id="mm-age" type="range" min="0" max="4" step="0.25" value="1"><span id="mm-age-val" class="val"></span>
+        </label>
+        <label title="With 'matters', every 30 km costs one standard deviation of embedding similarity.">
+          Distance <input id="mm-dist" type="range" min="0" max="4" step="0.25" value="1"><span id="mm-dist-val" class="val"></span>
+        </label>
+        <label><input id="mm-singles" type="checkbox" checked> Singles only (not partnered or cohabiting)</label>
+      </div>
+      <button id="mm-night" class="wide love">💘 Matchmaking night: pair everyone</button>
+      <p class="muted small">Click a fish, then <em>Find a partner</em>. Or pair every man with a woman so the total compatibility is as high as possible.</p>
     </div>
     <div id="tab-curiosities" class="tab hidden">
       <button id="tour" class="wide">▶ Guided tour of the schools <kbd>T</kbd></button>

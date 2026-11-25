@@ -90,7 +90,8 @@ def client(tmp_path, monkeypatch):
     records = [fake_record(i) for i in range(n)]
     (sea / "personas.jsonl").write_text("\n".join(json.dumps(r) for r in records))
     fish = [{"id": i, "uuid": r["uuid"], "name": persona_name(r), "p": [float(i), 0.0, 0.0], "school": 0,
-             "tagline": r["persona"], "age": r["age"]} for i, r in enumerate(records)]
+             "tagline": r["persona"], **{k: r[k] for k in ("age", "sex", "municipality", "marital_status", "household_type")}}
+            for i, r in enumerate(records)]
     (sea / "fish.json").write_text(json.dumps(fish))
     manifest = {"model": {"name": "stub"}, "split": "en_BE", "count": n, "schools": [{"id": 0, "name": "all"}]}
     (sea / "manifest.json").write_text(json.dumps(manifest))
@@ -119,3 +120,61 @@ def test_api(client):
     assert client.get("/api/sea/tiny/persona/99").status_code == 404
     assert client.get("/api/sea/nope").status_code == 404
     assert client.get("/").status_code == 200
+
+
+def test_geo_lookup():
+    from embedding_viewer.geo import coordinates, distance_km, locate
+
+    for name in ["Antwerpen", "Liège", "Brussel", "Sint-Jans-Molenbeek", "Charleroi", "Moeskroen"]:
+        assert locate(name), name
+    gent, antwerp = coordinates(["Gent", "Antwerpen"])
+    assert 45 < distance_km(gent, antwerp) < 60
+    assert np.isnan(coordinates(["Atlantis"])).all()
+
+
+def make_matchmaker():
+    from embedding_viewer.matchmaking import Matchmaker
+
+    rng = np.random.default_rng(1)
+    towns = ["Gent", "Antwerpen", "Liège", "Brugge", "Namur", "Hasselt"]
+    fish = [{"age": int(a), "sex": s, "municipality": towns[i % len(towns)],
+             "marital_status": "Partnered" if i % 7 == 0 else "Never married", "household_type": "Living alone"}
+            for i, (a, s) in enumerate(zip(rng.integers(18, 90, 80), ["Male", "Female"] * 40))]
+    v = rng.normal(size=(80, 16))
+    v /= np.linalg.norm(v, axis=1, keepdims=True)
+    return Matchmaker(v.astype(np.float32), fish), fish
+
+
+def test_partners_respect_preferences():
+    from embedding_viewer.matchmaking import Preferences
+
+    m, fish = make_matchmaker()
+    hits = m.partners(1, Preferences(age_weight=4, distance_weight=0), k=5)
+    assert all(fish[h["id"]]["sex"] != fish[1]["sex"] for h in hits)
+    assert all(fish[h["id"]]["marital_status"] != "Partnered" for h in hits)
+    assert max(h["age_gap"] for h in hits) <= 10
+    assert all(0 < h["compat"] < 100 for h in hits)
+    same = m.partners(1, Preferences(looking_for="same", singles_only=False), k=5)
+    assert all(fish[h["id"]]["sex"] == fish[1]["sex"] for h in same)
+    near = m.partners(1, Preferences(age_weight=0, distance_weight=5, looking_for="any"), k=3)
+    assert near[0]["km"] == 0
+
+
+def test_pair_everyone_is_one_to_one_and_beats_random():
+    from embedding_viewer.matchmaking import Preferences
+
+    m, fish = make_matchmaker()
+    r = m.pair_everyone(Preferences())
+    a = [c["a"] for c in r["couples"]]
+    b = [c["b"] for c in r["couples"]]
+    assert len(set(a)) == len(a) and len(set(b)) == len(b)
+    assert all(fish[i]["sex"] == "Male" for i in a) and all(fish[j]["sex"] == "Female" for j in b)
+    assert r["stats"]["matched"]["age_gap"] < r["stats"]["random"]["age_gap"]
+
+
+def test_matchmaking_api(client):
+    r = client.post("/api/sea/tiny/partners", json={"id": 2, "k": 4}).json()
+    assert len(r["hits"]) == 4 and "compat" in r["hits"][0]
+    r = client.post("/api/sea/tiny/matchmaking", json={"age_weight": 2}).json()
+    assert r["couples"] and r["stats"]["couples"] == len(r["couples"])
+    assert client.post("/api/sea/tiny/partners", json={"id": 2, "looking_for": "aliens"}).status_code == 422

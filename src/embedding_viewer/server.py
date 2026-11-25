@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from .data import LIST_FIELDS, NARRATIVE_FIELDS, parse_list
 from .embed import Embedder, ModelSpec
+from .matchmaking import Matchmaker, Preferences
 
 STATIC = Path(__file__).parent / "static"
 
@@ -70,6 +71,10 @@ class Sea:
         return {"hits": hits, "position": self.place(hits)}
 
     @cached_property
+    def matchmaker(self) -> Matchmaker:
+        return Matchmaker(self.vectors, self.fish)
+
+    @cached_property
     def curiosities(self) -> dict:
         """Loneliest fish (far from everyone) and closest twins, computed in chunks."""
         n, k = len(self.vectors), 10
@@ -115,6 +120,21 @@ class BlendRequest(BaseModel):
     a: int
     b: int
     mix: float = Field(0.5, ge=0.0, le=1.0)
+    k: int = Field(12, ge=1, le=100)
+
+
+class MatchPreferences(BaseModel):
+    age_weight: float = Field(1.0, ge=0.0, le=5.0)
+    distance_weight: float = Field(1.0, ge=0.0, le=5.0)
+    looking_for: str = Field("opposite", pattern="^(opposite|same|any)$")
+    singles_only: bool = True
+
+    def prefs(self) -> Preferences:
+        return Preferences(self.age_weight, self.distance_weight, self.looking_for, self.singles_only)
+
+
+class PartnerRequest(MatchPreferences):
+    id: int
     k: int = Field(12, ge=1, le=100)
 
 
@@ -203,6 +223,20 @@ def create_app(seas_dir: Path, device: str = "cpu") -> FastAPI:
             scores = scores - s.vectors @ s.embed_query(req.negative)
         z = (scores - scores.mean()) / (scores.std() + 1e-9)
         return {"scores": np.round(np.clip(z / 2.5, -1, 1), 3).tolist()}
+
+    @app.post("/api/sea/{name}/partners")
+    def partners(name: str, req: PartnerRequest):
+        """Best partners for one fish: similar, close in age, living nearby."""
+        s = get(name)
+        check(s, req.id)
+        hits = s.matchmaker.partners(req.id, req.prefs(), req.k)
+        return {"hits": hits, "position": s.place(hits[:5], temperature=0.5) if hits else None,
+                "single": bool(s.matchmaker.single[req.id])}
+
+    @app.post("/api/sea/{name}/matchmaking")
+    def matchmaking(name: str, req: MatchPreferences):
+        """Pair every man with a woman so that the total score is maximal."""
+        return get(name).matchmaker.pair_everyone(req.prefs())
 
     @app.get("/api/sea/{name}/curiosities")
     def curiosities(name: str):
