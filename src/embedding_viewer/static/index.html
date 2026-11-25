@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Persona Sea</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐟</text></svg>">
+  <script type="importmap">{ "imports": { "three": "/static/vendor/three.module.min.js" } }</script>
+</head>
+<body>
+  <canvas id="sea"></canvas>
+  <div id="labels"></div>
+  <div id="tooltip" class="hidden"></div>
+  <div id="caption" class="hidden"></div>
+
+  <header id="brand" class="panel">
+    <h1>Persona Sea</h1>
+    <div class="row">
+      <label>Sea <select id="sea-select"></select></label>
+    </div>
+    <div id="sea-info" class="muted small"></div>
+    <div class="row">
+      <label>Colour by
+        <select id="color-by">
+          <option value="school">school (cluster)</option>
+          <option value="region">region</option>
+          <option value="age">age</option>
+          <option value="sex">sex</option>
+          <option value="education_level">education</option>
+          <option value="occupation">occupation</option>
+          <option value="industry">industry</option>
+          <option value="marital_status">marital status</option>
+          <option value="household_type">household</option>
+          <option value="current" disabled>current (semantic axis)</option>
+        </select>
+      </label>
+    </div>
+    <div id="legend"></div>
+  </header>
+
+  <form id="search" class="panel" autocomplete="off">
+    <input id="search-input" type="text" spellcheck="false"
+      placeholder="Describe someone… e.g. a retired teacher who goes birdwatching in the Ardennes">
+    <button type="submit" title="Cast a lure">Cast</button>
+  </form>
+
+  <aside id="results" class="panel hidden">
+    <div class="panel-head"><h2 id="results-title">Catch</h2><button class="close" data-close="results">×</button></div>
+    <div id="results-sub" class="muted small"></div>
+    <ol id="results-list"></ol>
+  </aside>
+
+  <aside id="detail" class="panel hidden">
+    <div class="panel-head"><h2 id="d-name"></h2><button class="close" data-close="detail">×</button></div>
+    <div id="d-facts" class="small"></div>
+    <p id="d-tagline"></p>
+    <div id="d-chips"></div>
+    <details id="d-more"><summary>Full persona</summary><div id="d-narratives"></div></details>
+    <h3>Nearest neighbours</h3>
+    <ol id="d-neighbors"></ol>
+    <h3>Like <span class="d-first"></span>, but…</h3>
+    <form id="nudge" class="inline">
+      <input id="nudge-input" type="text" placeholder="…more into heavy metal">
+      <button type="submit">Swim</button>
+    </form>
+    <p class="muted small">Tip: <kbd>Shift</kbd>+click another fish to find who lives <em>between</em> them.</p>
+  </aside>
+
+  <section id="tools" class="panel">
+    <div class="tabs">
+      <button data-tab="currents" class="active">Currents</button>
+      <button data-tab="curiosities">Curiosities</button>
+      <button data-tab="help">Controls</button>
+    </div>
+    <div id="tab-currents" class="tab">
+      <form id="current" class="stack">
+        <input id="cur-pos" type="text" placeholder="towards… (e.g. loves sports and the outdoors)">
+        <input id="cur-neg" type="text" placeholder="away from… (optional)">
+        <button type="submit">Let it flow</button>
+      </form>
+      <div id="current-presets" class="chips"></div>
+    </div>
+    <div id="tab-curiosities" class="tab hidden">
+      <button id="tour" class="wide">▶ Guided tour of the schools <kbd>T</kbd></button>
+      <h3>Loneliest fish</h3><ol id="lonely" class="compact"></ol>
+      <h3>Closest twins</h3><ol id="twins" class="compact"></ol>
+    </div>
+    <div id="tab-help" class="tab hidden small">
+      <table>
+        <tr><td><kbd>W A S D</kbd></td><td>swim</td></tr>
+        <tr><td><kbd>Space</kbd>/<kbd>C</kbd></td><td>up / down</td></tr>
+        <tr><td>drag</td><td>look around</td></tr>
+        <tr><td>right-drag</td><td>orbit the focus</td></tr>
+        <tr><td>scroll</td><td>dive forward / back</td></tr>
+        <tr><td>click</td><td>meet a fish</td></tr>
+        <tr><td><kbd>Shift</kbd>+click</td><td>matchmaker: who's between?</td></tr>
+        <tr><td><kbd>/</kbd></td><td>search</td></tr>
+        <tr><td><kbd>L</kbd></td><td>toggle school labels</td></tr>
+        <tr><td><kbd>T</kbd></td><td>guided tour</td></tr>
+        <tr><td><kbd>H</kbd></td><td>back to the surface view</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>clear</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <div id="loading">Filling the sea…</div>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
