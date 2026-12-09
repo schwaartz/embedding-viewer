@@ -4,6 +4,7 @@
 
 # Fishstick · Persona Sea
 
+[![Live demo on Hugging Face Spaces](https://img.shields.io/badge/%F0%9F%A4%97%20Space-persona--sea-yellow)](https://huggingface.co/spaces/Schwaartz/persona-sea)
 [![Model on Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Model-persona--embeddings-yellow)](https://huggingface.co/EdwardHuy/persona-embeddings)
 [![Dataset on Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-persona--queries-yellow)](https://huggingface.co/datasets/EdwardHuy/persona-queries)
 [![GitHub: persona-embeddings](https://img.shields.io/badge/GitHub-persona--embeddings-181717?logo=github)](https://github.com/schwaartz/persona-embeddings)
