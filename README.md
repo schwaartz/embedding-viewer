@@ -4,6 +4,11 @@
 
 # Fishstick · Persona Sea
 
+[![Model on Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Model-persona--embeddings-yellow)](https://huggingface.co/EdwardHuy/persona-embeddings)
+[![Dataset on Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-persona--queries-yellow)](https://huggingface.co/datasets/EdwardHuy/persona-queries)
+[![GitHub: persona-embeddings](https://img.shields.io/badge/GitHub-persona--embeddings-181717?logo=github)](https://github.com/schwaartz/persona-embeddings)
+[![GitHub: persona-queries](https://img.shields.io/badge/GitHub-persona--queries-181717?logo=github)](https://github.com/schwaartz/persona-queries)
+
 An interactive 3D viewer for persona embeddings, made to go with the
 [ANLP persona-embedding project](../anlp-project). Every fish is a synthetic Belgian persona from
 [NVIDIA Nemotron-Personas-Belgium](https://huggingface.co/datasets/nvidia/Nemotron-Personas-Belgium)
