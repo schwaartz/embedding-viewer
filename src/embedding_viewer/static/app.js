@@ -1,4 +1,4 @@
-// Persona Sea — swim through an embedding space of personas.
+// Fishstick · Persona Sea — swim through an embedding space of personas.
 import * as THREE from 'three';
 
 const $ = (s) => document.querySelector(s);
@@ -17,7 +17,7 @@ const FOG = new THREE.Color('#05293a');
 const canvas = $('#sea');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (err) {
-  $('#loading').textContent = 'This browser cannot create a WebGL context, so the sea cannot be drawn. Try Chrome/Firefox with hardware acceleration on.';
+  $('#loading-text').textContent = 'This browser cannot create a WebGL context, so the sea cannot be drawn. Try Chrome/Firefox with hardware acceleration on.';
   throw err;
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -288,10 +288,11 @@ async function loadSea(name) {
   clearAll();
   S.seaName = name; S.manifest = data.manifest;
   const m = data.manifest;
+  const model = m.model.label || m.model.name.split('/').pop();
   const first = !S.radius;
   fitSea(m.radius || 60);
   if (first) { camera.position.copy(HOME.pos); Object.assign(ctl, anglesTo(HOME.pos, HOME.look)); }
-  $('#sea-info').innerHTML = `${m.count} personas · ${esc(m.split)} · <span title="${esc(m.model.name)}">${esc(m.model.name.split('/').pop())}</span> · ${esc(m.layout)}`;
+  $('#sea-info').innerHTML = `${m.count} personas · ${esc(m.split)} · <span title="${esc(m.model.name)}${m.model.subfolder ? '/' + esc(m.model.subfolder) : ''}">${esc(model)}</span> · ${esc(m.layout)}`;
   history.replaceState(null, '', `?sea=${encodeURIComponent(name)}`);
   if (sameFish) {
     // Same personas, different model: let the fish swim to their new places.
@@ -301,7 +302,7 @@ async function loadSea(name) {
     computeSchoolCenters();
     applyColors(S.colorBy === 'current' ? 'school' : S.colorBy, { animate: true });
     S.morph = { start: clock.elapsedTime, duration: 4 };
-    caption('The sea reorganises…', `same ${m.count} personas · ${esc(m.model.name.split('/').pop())} · ${esc(m.layout)} layout`, 4500);
+    caption('The sea reorganises…', `same ${m.count} personas · ${esc(model)} · ${esc(m.layout)} layout`, 4500);
   } else {
     S.fish = data.fish;
     buildMesh();
@@ -864,16 +865,18 @@ async function init() {
   Object.assign(ctl, anglesTo(HOME.pos, HOME.look));
   frame();
   const seas = await api('/api/seas');
-  if (!seas.length) { $('#loading').textContent = 'No seas yet — run `uv run sea build` first.'; return; }
+  if (!seas.length) { $('#loading-text').textContent = 'No seas yet — run `uv run sea build` first.'; return; }
   const sel = $('#sea-select');
-  for (const s of seas) sel.append(new Option(`${s.name}`, s.name));
+  for (const s of seas) sel.append(new Option(`${s.label} · ${s.count} ${s.split.split('_')[0]}`, s.name));
   const wanted = new URLSearchParams(location.search).get('sea');
-  const name = seas.some((s) => s.name === wanted) ? wanted : seas[0].name;
+  // Open the Fishstick sea by default: it is the model the demo is about.
+  const fallback = (seas.find((s) => s.label.startsWith('Fishstick')) || seas[0]).name;
+  const name = seas.some((s) => s.name === wanted) ? wanted : fallback;
   sel.value = name;
   await loadSea(name);
   $('#loading').classList.add('gone');
 }
-init().catch((err) => { $('#loading').textContent = 'Something went wrong: ' + err.message; console.error(err); });
+init().catch((err) => { $('#loading-text').textContent = 'Something went wrong: ' + err.message; console.error(err); });
 
 // Expose for debugging in the console.
 window.SEA = { S, camera, ctl, select, flyTo };

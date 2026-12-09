@@ -16,8 +16,9 @@ def main(argv: list[str] | None = None) -> None:
 
     b = sub.add_parser("build", help="sample, embed and lay out personas")
     b.add_argument("--name", help="sea name (default: <model>-<split>-<n>)")
-    b.add_argument("--model", default="e5-small",
-                   help=f"preset ({', '.join(PRESETS)}) or any sentence-transformers id/path")
+    b.add_argument("--model", default="fishstick",
+                   help=f"preset ({', '.join(PRESETS)}), 'fishstick' (the Fishstick model for the "
+                        "split's language) or any sentence-transformers id/path")
     b.add_argument("--query-prefix", help="override the query prefix of the model")
     b.add_argument("--passage-prefix", help="override the passage prefix of the model")
     b.add_argument("--max-seq-length", type=int)
@@ -49,8 +50,15 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "build":
         from .build import build_sea
 
-        spec = resolve_spec(args.model, args.query_prefix, args.passage_prefix, args.max_seq_length)
-        short = Path(args.model).name.lower().replace("_", "-")
+        model = args.model
+        if model == "fishstick":
+            language = args.split.split("_")[0]
+            if f"fishstick-{language}" not in PRESETS:
+                parser.error(f"Fishstick has no {language} model; use --split en_BE or nl_BE, or another --model")
+            model = f"fishstick-{language}"
+        spec = resolve_spec(model, args.query_prefix, args.passage_prefix, args.max_seq_length)
+        short = model if model in PRESETS else Path(model).name.lower().replace("_", "-")
+        short = short.removesuffix(f"-{args.split.split('_')[0]}")
         name = args.name or f"{short}-{args.split.split('_')[0]}-{args.count}"
         build_sea(args.seas_dir / name, spec, split=args.split, n=args.count, seed=args.seed,
                   parquet=args.parquet, layout=args.layout, schools=args.schools,

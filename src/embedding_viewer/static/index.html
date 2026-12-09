@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Persona Sea</title>
+  <title>Fishstick · Persona Sea</title>
   <link rel="stylesheet" href="/static/style.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐟</text></svg>">
+  <link rel="icon" type="image/png" href="/static/fishstick.png">
   <script type="importmap">{ "imports": { "three": "/static/vendor/three.module.min.js" } }</script>
 </head>
 <body>
@@ -15,7 +15,13 @@
   <div id="caption" class="hidden"></div>
 
   <header id="brand" class="panel">
-    <h1>Persona Sea</h1>
+    <div class="brand">
+      <img src="/static/fishstick.png" alt="Fishstick logo: a fish stick with x, y, z carved into it">
+      <div>
+        <h1>Fishstick</h1>
+        <div class="tagline">Persona Sea</div>
+      </div>
+    </div>
     <div class="row">
       <label>Sea <select id="sea-select"></select></label>
     </div>
@@ -127,7 +133,7 @@
     </div>
   </section>
 
-  <div id="loading">Filling the sea…</div>
+  <div id="loading"><div><img src="/static/fishstick.png" alt=""><span id="loading-text">Filling the sea…</span></div></div>
   <script type="module" src="/static/app.js"></script>
 </body>
 </html>
