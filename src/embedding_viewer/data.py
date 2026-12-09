@@ -14,8 +14,11 @@ DATASET_ID = "nvidia/Nemotron-Personas-Belgium"
 SPLITS = ("en_BE", "nl_BE", "fr_BE", "de_BE")
 
 # The sibling ANLP project already caches the dataset; reuse it instead of downloading again.
+# Only exists in a checkout next to anlp-project; elsewhere (an installed package, a Space)
+# the path simply matches nothing.
+_PARENTS = Path(__file__).resolve().parents
 ANLP_CACHE = (
-    Path(__file__).resolve().parents[3]
+    _PARENTS[min(3, len(_PARENTS) - 1)]
     / "anlp-project/data/huggingface/hub/datasets--nvidia--Nemotron-Personas-Belgium"
 )
 

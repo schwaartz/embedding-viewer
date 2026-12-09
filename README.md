@@ -27,9 +27,17 @@ one model per language: `en/` and `nl/`. A sea built with the small multilingual
 
 ```bash
 uv sync
+uv run sea serve                            # http://127.0.0.1:8765
+```
+
+Two built seas come with the repo, so the viewer works straight away: `seas/fishstick-en-1000/`
+and `seas/e5-small-en-1000/`, the same 1,000 English personas embedded with Fishstick and with
+E5-small. Live queries still need the model, which is downloaded on first use. To build the
+seas yourself, or other ones:
+
+```bash
 uv run sea build -n 1000                    # Fishstick → seas/fishstick-en-1000/
 uv run sea build -n 1000 --model e5-small   # same personas, base model → seas/e5-small-en-1000/
-uv run sea serve                            # http://127.0.0.1:8765
 ```
 
 The build reuses the dataset parquet that `../anlp-project` already cached. It falls back to
@@ -129,7 +137,8 @@ tests/         fast tests with a synthetic sea and a stub embedder
 ```
 
 A sea on disk contains `manifest.json`, `fish.json` (3D position and metadata, for the browser),
-`embeddings.npy` (float16, L2-normalised) and `personas.jsonl` (full records). `seas/` is ignored by git.
+`embeddings.npy` (float16, L2-normalised) and `personas.jsonl` (full records). `seas/` is ignored by git,
+except the two demo seas.
 
 ```bash
 uv run pytest
