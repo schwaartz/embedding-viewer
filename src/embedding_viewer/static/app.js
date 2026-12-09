@@ -114,6 +114,9 @@ function swimOffset(t, ph, out) {
 }
 
 const fishMaterial = new THREE.ShaderMaterial({
+  // The tail and dorsal fin are single flat triangles: draw both sides, or they vanish when seen
+  // from the other side. The fragment shader flips the normal of back faces.
+  side: THREE.DoubleSide,
   uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uFocus: { value: 0 }, uFog: { value: FOG }, uFogDensity: { value: 0.0075 } },
   vertexShader: `
     attribute vec3 aFrom; attribute vec3 aTo; attribute vec3 aColor; attribute vec3 aColorTo;
