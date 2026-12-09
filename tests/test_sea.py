@@ -178,3 +178,22 @@ def test_matchmaking_api(client):
     r = client.post("/api/sea/tiny/matchmaking", json={"age_weight": 2}).json()
     assert r["couples"] and r["stats"]["couples"] == len(r["couples"])
     assert client.post("/api/sea/tiny/partners", json={"id": 2, "looking_for": "aliens"}).status_code == 422
+
+
+def test_fishstick_presets(tmp_path):
+    from embedding_viewer.embed import FISHSTICK_QUERY, ModelSpec, model_path, resolve_spec
+
+    spec = resolve_spec("fishstick-en")
+    assert spec.subfolder == "en" and spec.passage_prefix == "" and spec.query_prefix == FISHSTICK_QUERY
+    assert spec.display == "Fishstick (en)"
+    # Old manifests without subfolder/label still load and get a readable name.
+    old = ModelSpec(**{"name": "intfloat/multilingual-e5-small", "query_prefix": "query: "})
+    assert old.display == "multilingual-e5-small" and model_path(old) == old.name
+    # A local copy of the repo resolves to its language folder without downloading.
+    (tmp_path / "en").mkdir()
+    local = ModelSpec(str(tmp_path), subfolder="en")
+    assert model_path(local) == str(tmp_path / "en")
+
+
+def test_seas_list_has_label(client):
+    assert client.get("/api/seas").json()[0]["label"] == "stub"

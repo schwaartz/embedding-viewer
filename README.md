@@ -1,4 +1,8 @@
-# Persona Sea 🐟
+<p align="center">
+  <img src="src/embedding_viewer/static/fishstick.png" alt="Fishstick logo: a fish stick with x, y, z carved into it" width="360">
+</p>
+
+# Fishstick · Persona Sea 🐟
 
 An interactive 3D viewer for persona embeddings, made to go with the
 [ANLP persona-embedding project](../anlp-project). Every fish is a synthetic Belgian persona from
@@ -6,20 +10,29 @@ An interactive 3D viewer for persona embeddings, made to go with the
 (CC BY 4.0). Fish that swim close together have close embeddings. You can swim around, cast a
 text query into the water and watch which personas come to it.
 
-Until the fine-tuned persona model is available, a small multilingual base model
-(`intfloat/multilingual-e5-small`) is used. It runs on the CPU.
+The personas are embedded with **Fishstick**
+([EdwardHuy/persona-embeddings](https://huggingface.co/EdwardHuy/persona-embeddings)), our
+Qwen3-Embedding-0.6B fine-tuned with LoRA to find a person from a short description. There is
+one model per language: `en/` and `nl/`. A sea built with the small multilingual base model
+`intfloat/multilingual-e5-small` on the same personas shows what fine-tuning changed.
 
 ## Quick start
 
 ```bash
 uv sync
-uv run sea build -n 3000          # sample, embed, lay out → seas/e5-small-en-3000/
-uv run sea serve                   # http://127.0.0.1:8765
+uv run sea build -n 1000                    # Fishstick → seas/fishstick-en-1000/
+uv run sea build -n 1000 --model e5-small   # same personas, base model → seas/e5-small-en-1000/
+uv run sea serve                            # http://127.0.0.1:8765
 ```
 
 The build reuses the dataset parquet that `../anlp-project` already cached. It falls back to
-`$SEA_PERSONAS_PARQUET` and then to a Hugging Face download. Building 3,000 personas takes about
-7 minutes on 6 CPU threads. The browser needs WebGL.
+`$SEA_PERSONAS_PARQUET` and then to a Hugging Face download. Fishstick only downloads the folder
+of the split's language (about 1.2 GB). The browser needs WebGL.
+
+Fishstick is a 0.6B model and an English profile is about 1,300 tokens, so the build is slow on
+a CPU: about 6 s per persona on 6 threads (1,000 personas ≈ 1.5 h, 3,000 ≈ 5 h). Use
+`--device cuda` with a CUDA build of torch if a GPU is free. E5-small builds 1,000 personas in
+about 2 minutes. Live queries take well under a second with either model.
 
 ## What you can do
 
@@ -49,38 +62,47 @@ compat = sigmoid(score)
 ```
 
 `z(cos)` is the cosine similarity standardised over random pairs, because the raw cosines of
-the base model are all bunched between 0.85 and 0.95. With weight 1 (*matters*), a 5-year gap
+the E5 model are all bunched between 0.85 and 0.95. With weight 1 (*matters*), a 5-year gap
 costs as much as one standard deviation of similarity, and so does 30 km. The age penalty is
 quadratic, so large gaps are punished hard. Distances are great-circle distances between
 municipality centres. The coordinates come from Wikidata (CC0) and are stored in
 `resources/be_municipalities.json`; all 581 municipalities in the dataset are covered. Six of them
 were added by hand.
 
-With the base model and default settings, matchmaking night pairs 626 couples with an average
+With the E5 base model, 3,000 personas and default settings, matchmaking night pairs 626 couples with an average
 age gap of about 3 years and about 20 km apart, against 23 years and 78 km for random pairs.
 
-## Plugging in the fine-tuned model
-
-Any sentence-transformers model directory or Hugging Face id works:
+## Models
 
 ```bash
-uv run sea build --model /path/to/persona-model --name finetuned-en-3000 \
-    --query-prefix "" --passage-prefix "" -n 3000
+uv run sea build --model fishstick --split nl_BE -n 1000   # Dutch personas with Fishstick nl/
+uv run sea build --model /path/to/model --name my-model-en-1000 \
+    --query-prefix "" --passage-prefix "" -n 1000          # any sentence-transformers model
 ```
 
-Keep the same `--split`, `-n` and `--seed` as the base-model sea, so both seas contain **the same
-personas in the same order**. Switching between them in the *Sea* dropdown then animates every
-fish from its old position to its new one. It shows directly how fine-tuning reorganised the space.
+`--model fishstick` (the default) picks `fishstick-en` or `fishstick-nl` from `--split`. Other
+presets: `e5-small`, `e5-base` and `qwen3-0.6b` (the untuned Qwen3-Embedding baseline).
 
-Model presets: `e5-small` (default), `e5-base`, `qwen3-0.6b` (the Qwen3-Embedding baseline, which
-is slow on a CPU; add `--device cuda` if a GPU is free). The query and passage prefixes are saved in
-the sea's `manifest.json`, so the server embeds live queries the same way the build did.
-Personas are embedded in the `[field] value` format of `merge_fields` in the ANLP project and
-truncated to the model's `max_seq_length`.
+Keep the same `--split`, `-n` and `--seed` for every sea, so all seas contain **the same personas
+in the same order**. Switching between them in the *Sea* dropdown then animates every fish from
+its old position to its new one. It shows directly how fine-tuning reorganised the space.
+
+The query and passage prefixes are saved in the sea's `manifest.json`, so the server embeds live
+queries the same way the build did. Fishstick gets the `query` prompt it was trained with
+(*"Given a short description of a person, retrieve the full profile of that person"*) on
+queries and no prompt on profiles. Personas are embedded in the `[field] value` format of
+`merge_fields` in the ANLP project, the format Fishstick was trained on, and truncated to the
+model's `max_seq_length` (1536 tokens for Fishstick: a whole English profile; Dutch profiles
+are longer and lose their last fields).
+
+The Fishstick logo is the same as in
+[persona-embeddings](https://github.com/schwaartz/persona-embeddings). Fishstick weights are
+derived from [Qwen/Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B)
+(Apache 2.0).
 
 Other knobs: `--split nl_BE` for Dutch, `--layout pca` instead of UMAP, `--schools 14`, `--threads`.
 `uv run sea arrange seas/<name> [--layout umap|pca|keep] [--schools 10]` recomputes the 3D
-layout and/or clusters without re-embedding (seconds instead of minutes). Copying a sea and
+layout and/or clusters without re-embedding (seconds instead of minutes or hours). Copying a sea and
 re-arranging it with `--layout pca` gives a second sea with the same personas, so you can morph
 between the UMAP and PCA views.
 

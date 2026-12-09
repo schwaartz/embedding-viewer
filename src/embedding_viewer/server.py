@@ -165,14 +165,15 @@ def create_app(seas_dir: Path, device: str = "cpu") -> FastAPI:
             if not 0 <= i < len(sea.fish):
                 raise HTTPException(404, f"No fish {i}")
 
-    app = FastAPI(title="Persona Sea")
+    app = FastAPI(title="Fishstick · Persona Sea")
 
     @app.get("/api/seas")
     def seas():
         out = []
         for name in available():
             manifest = json.loads((seas_dir / name / "manifest.json").read_text())
-            out.append({"name": name, "model": manifest["model"]["name"],
+            spec = ModelSpec(**manifest["model"])
+            out.append({"name": name, "model": spec.name, "label": spec.display,
                         "count": manifest["count"], "split": manifest["split"]})
         return out
 
