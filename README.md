@@ -2,7 +2,7 @@
   <img src="src/embedding_viewer/static/fishstick.png" alt="Fishstick logo: a fish stick with x, y, z carved into it" width="360">
 </p>
 
-# Fishstick · Persona Sea 🐟
+# Fishstick · Persona Sea
 
 An interactive 3D viewer for persona embeddings, made to go with the
 [ANLP persona-embedding project](../anlp-project). Every fish is a synthetic Belgian persona from
@@ -15,6 +15,8 @@ The personas are embedded with **Fishstick**
 Qwen3-Embedding-0.6B fine-tuned with LoRA to find a person from a short description. There is
 one model per language: `en/` and `nl/`. A sea built with the small multilingual base model
 `intfloat/multilingual-e5-small` on the same personas shows what fine-tuning changed.
+
+![The viewer: a search for "a retired teacher who goes birdwatching in the Ardennes" lights up the best matches in the sea (E5-small sea)](docs/screenshot.png)
 
 ## Quick start
 

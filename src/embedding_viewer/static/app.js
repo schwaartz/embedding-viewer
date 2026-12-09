@@ -25,21 +25,32 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 2000);
 const clock = new THREE.Clock();
 
-// Backdrop: a big inverted sphere with a vertical gradient (light from the surface).
+// Backdrop: a big inverted sphere. Light comes from the surface: a bright window straight up,
+// shafts that fan down from it, and the deep fading to near-black below.
 scene.add(new THREE.Mesh(
-  new THREE.SphereGeometry(900, 32, 16),
+  new THREE.SphereGeometry(900, 48, 24),
   new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     uniforms: { uTime: { value: 0 } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec3 vDir; uniform float uTime;
+      float hash12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){
-        float h = vDir.y;
-        vec3 deep = vec3(0.004,0.03,0.05), mid = vec3(0.02,0.16,0.23), top = vec3(0.25,0.62,0.7);
-        vec3 c = mix(deep, mid, smoothstep(-0.6, 0.15, h));
-        c = mix(c, top, smoothstep(0.35, 1.0, h));
-        float rays = pow(max(0., sin(vDir.x*23. + uTime*0.15) * sin(vDir.z*17. - uTime*0.1)), 6.) * smoothstep(0.2, 0.9, h);
-        gl_FragColor = vec4(c + rays*0.07, 1.);
+        vec3 d = normalize(vDir);
+        float h = d.y;
+        vec3 deep = vec3(0.003, 0.018, 0.03), mid = vec3(0.016, 0.12, 0.17), top = vec3(0.14, 0.45, 0.52);
+        vec3 c = mix(deep, mid, smoothstep(-0.7, 0.1, h));
+        c = mix(c, top, smoothstep(0.25, 0.95, h));
+        // Snell's window: the sky seen through the surface, a soft bright disc overhead.
+        c += vec3(0.55, 0.8, 0.82) * pow(smoothstep(0.72, 1.0, h), 2.5) * 0.65;
+        // Shafts: bands around the vertical axis that sway slowly and fade with depth.
+        float az = atan(d.x, d.z);
+        float sway = sin(az * 5.0 + uTime * 0.07) * 0.6;
+        float shafts = pow(0.5 + 0.5 * sin(az * 17.0 + sway + uTime * 0.03), 10.0)
+                     + 0.6 * pow(0.5 + 0.5 * sin(az * 29.0 - sway * 1.3 - uTime * 0.05), 14.0);
+        c += vec3(0.4, 0.75, 0.8) * shafts * smoothstep(-0.25, 0.75, h) * (1.0 - smoothstep(0.8, 1.0, h)) * 0.09;
+        c += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;  // dither: no banding in the gradient
+        gl_FragColor = vec4(c, 1.);
       }`,
   }),
 ));
@@ -75,29 +86,89 @@ const snow = (() => {
   return m;
 })();
 
-// A fish: ellipsoid body + forked tail + dorsal fin, nose along +z.
+// A fish, nose along +z: a body of revolution with a real fish profile (rounded head, deepest
+// behind the gills, a narrow tail stalk), a forked tail, dorsal, anal and pectoral fins.
+// aPart: 0 body, 1 fin, 2 pectoral fin (flaps). aEdge: 0 at a fin's root, 1 at its tip.
+const NOSE = 0.74, STALK = -0.6;
+function bodyRadius(z) {  // relative girth at z, 0 at the nose, 1 at the deepest point
+  const u = (NOSE - z) / (NOSE - STALK);
+  if (u <= 0) return 0;
+  const head = Math.pow(Math.sin(Math.PI / 2 * Math.min(u / 0.34, 1)), 0.55);
+  const t = THREE.MathUtils.smoothstep(u, 0.34, 1.0);
+  return head * (1 - 0.84 * Math.pow(t, 0.85));
+}
+const BODY_W = 0.19, BODY_H = 0.33;
 function fishGeometry() {
-  const parts = [];
-  const body = new THREE.SphereGeometry(1, 14, 10);
-  body.scale(0.2, 0.34, 0.72);
-  parts.push(body);
-  const tail = new THREE.BufferGeometry();
-  const tv = new Float32Array([0, 0, -0.6, 0, 0.38, -1.15, 0, 0.05, -0.95, 0, 0, -0.6, 0, -0.05, -0.95, 0, -0.38, -1.15]);
-  tail.setAttribute('position', new THREE.BufferAttribute(tv, 3));
-  tail.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(18).map((_, i) => (i % 3 === 0 ? 1 : 0)), 3));
-  parts.push(tail);
-  const fin = new THREE.BufferGeometry();
-  fin.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0.3, 0.2, 0, 0.55, -0.25, 0, 0.28, -0.35]), 3));
-  fin.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([1, 0, 0, 1, 0, 0, 1, 0, 0]), 3));
-  parts.push(fin);
-  const flat = parts.map((p) => (p.index ? p.toNonIndexed() : p));
-  const count = flat.reduce((s, p) => s + p.attributes.position.count, 0);
-  const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
-  let o = 0;
-  for (const p of flat) { pos.set(p.attributes.position.array, o); nor.set(p.attributes.normal.array, o); o += p.attributes.position.array.length; }
+  const pos = [], nor = [], part = [], edge = [];
+  // Body: rings along z, indexed so that the normals come out smooth.
+  const rings = 30, seg = 20, bp = [], idx = [];
+  bp.push(0, 0, NOSE);
+  for (let r = 1; r <= rings; r++) {
+    const z = NOSE - (NOSE - STALK) * (r / rings), k = bodyRadius(z);
+    for (let s = 0; s < seg; s++) {
+      const a = (s / seg) * Math.PI * 2, y = Math.sin(a);
+      // A slightly flatter belly than back.
+      bp.push(Math.cos(a) * BODY_W * k, y * BODY_H * k * (y < 0 ? 0.88 : 1), z);
+    }
+  }
+  bp.push(0, 0, STALK - 0.05);
+  const last = bp.length / 3 - 1, ring = (r, s) => 1 + (r - 1) * seg + (s % seg);
+  for (let s = 0; s < seg; s++) idx.push(0, ring(1, s + 1), ring(1, s));
+  for (let r = 1; r < rings; r++) {
+    for (let s = 0; s < seg; s++) {
+      idx.push(ring(r, s), ring(r, s + 1), ring(r + 1, s));
+      idx.push(ring(r, s + 1), ring(r + 1, s + 1), ring(r + 1, s));
+    }
+  }
+  for (let s = 0; s < seg; s++) idx.push(ring(rings, s), ring(rings, s + 1), last);
+  const body = new THREE.BufferGeometry();
+  body.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3));
+  body.setIndex(idx);
+  body.computeVertexNormals();
+  const flat = body.toNonIndexed();
+  pos.push(...flat.attributes.position.array); nor.push(...flat.attributes.normal.array);
+  for (let i = 0; i < flat.attributes.position.count; i++) { part.push(0); edge.push(0); }
+
+  // Fins: triangles of [x, y, z, edge] points; the material draws both sides.
+  const top = (z) => BODY_H * bodyRadius(z) * 0.92, bottom = (z) => -BODY_H * bodyRadius(z) * 0.8;
+  const tri = (kind, a, b, c) => {
+    const n = new THREE.Vector3().crossVectors(
+      new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]),
+      new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2])).normalize();
+    for (const v of [a, b, c]) { pos.push(v[0], v[1], v[2]); nor.push(n.x, n.y, n.z); part.push(kind); edge.push(v[3]); }
+  };
+  // A fin as a fan of triangles from a root point to a rounded outline of [y, z] points.
+  const fan = (root, outline, rootEdge = 0) => {
+    for (let k = 0; k + 1 < outline.length; k++) {
+      const [y0, z0, e0 = 1] = outline[k], [y1, z1, e1 = 1] = outline[k + 1];
+      tri(1, [0, root[0], root[1], rootEdge], [0, y0, z0, e0], [0, y1, z1, e1]);
+    }
+  };
+  // Caudal fin: two rounded lobes with a notch between them.
+  fan([0, STALK - 0.08], [
+    [0.06, STALK + 0.02, 0], [0.2, -0.8, 0.6], [0.36, -0.97], [0.44, -1.1], [0.42, -1.15], [0.32, -1.12],
+    [0.17, -1.0], [0.0, -0.92, 0.7], [-0.16, -0.99], [-0.3, -1.1], [-0.4, -1.13], [-0.42, -1.08],
+    [-0.34, -0.95], [-0.19, -0.79, 0.6], [-0.055, STALK + 0.02, 0],
+  ]);
+  // Dorsal fin: a low rounded sail, swept back.
+  fan([top(-0.04) - 0.05, -0.04], [
+    [top(0.22) - 0.01, 0.22, 0], [0.39, 0.11, 0.8], [0.46, -0.02], [0.47, -0.14], [0.42, -0.25],
+    [0.33, -0.33, 0.8], [top(-0.36) + 0.01, -0.36, 0],
+  ]);
+  // Anal fin, small, under the tail half.
+  tri(1, [0, bottom(-0.12) + 0.02, -0.12, 0], [0, -0.36, -0.36, 1], [0, bottom(-0.36) + 0.02, -0.36, 0]);
+  // Pectoral fins behind the gills, angled out and back.
+  for (const sx of [1, -1]) {
+    const a = [sx * BODY_W * 0.8, -0.1, 0.34, 0], b = [sx * BODY_W * 0.75, -0.15, 0.2, 0];
+    const tip = [sx * 0.4, -0.27, 0.06, 1];
+    if (sx > 0) tri(2, a, b, tip); else tri(2, a, tip, b);
+  }
+
   const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
+  g.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
   return g;
 }
 
@@ -113,16 +184,32 @@ function swimOffset(t, ph, out) {
   return out.set(Math.cos(a) * 0.9, Math.sin(a * 1.7 + ph * 3.0) * 0.3, Math.sin(a) * 0.9);
 }
 
+// Shared GLSL: water light from above.
+const WATER_GLSL = `
+  const vec3 SUN = vec3(0.28, 0.92, 0.27);
+  // Caustics: a domain-warped interference pattern, sharpened into bright filaments.
+  float caustic(vec2 p, float t) {
+    vec2 q = p * 0.28;
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      q += 0.55 * vec2(sin(q.y * 1.3 + t * 0.55 + fi * 1.7), cos(q.x * 1.1 - t * 0.45 + fi * 2.3));
+    }
+    float c = abs(sin(q.x) + sin(q.y)) * 0.5;
+    return pow(1.0 - c, 7.0);
+  }
+  float hash12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`;
+
 const fishMaterial = new THREE.ShaderMaterial({
-  // The tail and dorsal fin are single flat triangles: draw both sides, or they vanish when seen
-  // from the other side. The fragment shader flips the normal of back faces.
+  // The fins are single flat triangles: draw both sides, or they vanish when seen from the
+  // other side. The fragment shader flips the normal of back faces.
   side: THREE.DoubleSide,
   uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uFocus: { value: 0 }, uFog: { value: FOG }, uFogDensity: { value: 0.0075 } },
   vertexShader: `
     attribute vec3 aFrom; attribute vec3 aTo; attribute vec3 aColor; attribute vec3 aColorTo;
-    attribute float aPhase; attribute float aState;
+    attribute float aPhase; attribute float aState; attribute float aPart; attribute float aEdge;
     uniform float uTime, uMorph;
-    varying vec3 vColor; varying vec3 vN; varying float vState; varying float vDepth; varying float vY; varying vec3 vView;
+    varying vec3 vColor; varying vec3 vN; varying float vState; varying float vDepth; varying vec3 vView;
+    varying vec3 vLocal; varying vec3 vWorld; varying float vPart; varying float vEdge;
     ${SWIM_GLSL}
     void main() {
       vec3 anchor = mix(aFrom, aTo, uMorph);
@@ -131,33 +218,87 @@ const fishMaterial = new THREE.ShaderMaterial({
       vec3 right = normalize(cross(vec3(0., 1., 0.), fwd));
       vec3 up = cross(fwd, right);
       float scale = 1.0 + 0.35 * step(0.5, aState) + 0.6 * step(1.5, aState);
-      vec3 p = position * scale;
-      float tailW = smoothstep(0.0, -1.1, position.z);
-      p.x += sin(uTime * 7.0 + aPhase * 30.0 + position.z * 3.0) * 0.18 * tailW * scale;
+      vec3 p = position;
+      // Swimming: a wave that runs down the body and grows towards the tail.
+      float bend = smoothstep(0.35, -1.15, position.z);
+      float beat = uTime * 7.0 + aPhase * 30.0;
+      p.x += sin(beat + position.z * 3.2) * 0.17 * bend * bend;
+      // Pectoral fins paddle.
+      float pect = step(1.5, aPart) * aEdge;
+      p.y += sin(beat * 0.6) * 0.07 * pect;
+      p.x += sign(position.x) * cos(beat * 0.6) * 0.04 * pect;
+      p *= scale;
       vec3 world = anchor + off + right * p.x + up * p.y + fwd * p.z;
       vN = normalize(right * normal.x + up * normal.y + fwd * normal.z);
       vColor = mix(aColor, aColorTo, uMorph);
-      vState = aState; vY = world.y;
+      vState = aState; vLocal = position; vWorld = world; vPart = aPart; vEdge = aEdge;
       vec4 mv = viewMatrix * vec4(world, 1.0);
       vDepth = -mv.z; vView = normalize(cameraPosition - world);
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: `
     uniform float uFocus, uFogDensity, uTime; uniform vec3 uFog;
-    varying vec3 vColor; varying vec3 vN; varying float vState; varying float vDepth; varying float vY; varying vec3 vView;
+    varying vec3 vColor; varying vec3 vN; varying float vState; varying float vDepth; varying vec3 vView;
+    varying vec3 vLocal; varying vec3 vWorld; varying float vPart; varying float vEdge;
+    ${WATER_GLSL}
     void main() {
       if (vDepth < 2.5) discard;  // don't let fish block the lens
       vec3 n = normalize(vN);
       if (!gl_FrontFacing) n = -n;
-      float diff = max(dot(n, normalize(vec3(0.3, 1.0, 0.25))), 0.0);
-      float rim = pow(1.0 - abs(dot(n, vView)), 2.5);
-      vec3 c = vColor * (0.38 + 0.72 * diff) + vColor * rim * 0.55;
-      c *= 0.72 + 0.35 * smoothstep(-70.0, 70.0, vY);
+      vec3 v = normalize(vView);
+      float fin = step(0.5, vPart);
       float lit = step(0.5, vState);
-      c += lit * (vColor * 0.5 + vec3(0.25, 0.2, 0.1) * (0.6 + 0.4 * sin(uTime * 4.0)));
-      float fog = 1.0 - exp(-uFogDensity * uFogDensity * vDepth * vDepth);
-      fog = max(fog, uFocus * (1.0 - lit) * 0.86);
-      gl_FragColor = vec4(mix(c, uFog, fog), 1.0);
+
+      // Albedo. Body: countershaded, a darker back and a pale belly, with a faint lateral line.
+      vec3 base = vColor;
+      vec3 back = base * 0.62;
+      vec3 belly = mix(base, vec3(0.93, 0.95, 0.93), 0.5);
+      float yy = vLocal.y / max(0.33 * 1.0, 1e-3);
+      vec3 albedo = mix(belly, back, smoothstep(-0.35, 0.55, yy));
+      albedo += 0.06 * exp(-pow((vLocal.y - 0.02) / 0.018, 2.0)) * (1.0 - fin);
+      // Fins: deeper at the root, lighter and more see-through towards the edge.
+      vec3 finCol = mix(base * 0.72, mix(base, vec3(0.92, 0.98, 1.0), 0.42), pow(vEdge, 0.8));
+      albedo = mix(albedo, finCol, fin);
+
+      // Light: soft wrapped diffuse from the surface, a wet highlight, a cool rim from the water.
+      float ndl = dot(n, SUN);
+      float diff = clamp((ndl + 0.45) / 1.45, 0.0, 1.0);
+      vec3 h = normalize(SUN + v);
+      float spec = pow(max(dot(n, h), 0.0), 60.0) * (1.0 - fin) * 0.55;
+      float rim = pow(1.0 - abs(dot(n, v)), 3.0);
+      // Thin fins glow when the light is behind them.
+      float trans = fin * max(-dot(n, SUN) * sign(dot(n, v)), 0.0) * (0.35 + 0.4 * vEdge);
+      float depthLight = 0.76 + 0.36 * smoothstep(-80.0, 70.0, vWorld.y);
+      float caus = caustic(vWorld.xz + vWorld.y * 0.15, uTime) * max(n.y, 0.0) * smoothstep(-90.0, 40.0, vWorld.y);
+      vec3 c = albedo * (0.30 + 0.85 * diff + 0.55 * trans) * depthLight;
+      c += albedo * caus * 0.55 + vec3(0.85, 0.97, 1.0) * caus * 0.12;
+      c += vec3(1.0, 0.98, 0.92) * spec * depthLight;
+      c += vec3(0.45, 0.78, 0.88) * rim * 0.32 * (1.0 - 0.6 * fin);
+
+      // Eyes: a dark pupil, a golden iris ring and a highlight.
+      if (fin < 0.5 && abs(vLocal.x) > 0.04) {
+        float d = length(vec2(vLocal.z - 0.53, vLocal.y - 0.07));
+        float iris = 1.0 - smoothstep(0.052, 0.06, d);
+        float pupil = 1.0 - smoothstep(0.032, 0.04, d);
+        float glint = 1.0 - smoothstep(0.008, 0.014, length(vec2(vLocal.z - 0.545, vLocal.y - 0.085)));
+        c = mix(c, vec3(0.75, 0.62, 0.32) * depthLight, iris);
+        c = mix(c, vec3(0.015, 0.02, 0.03), pupil);
+        c = mix(c, vec3(1.0), glint * 0.9);
+      }
+
+      // Far away, details blur into the fish's colour: keeps the schools readable from afar.
+      c = mix(c, base * (0.85 + 0.25 * diff) * depthLight, smoothstep(25.0, 110.0, vDepth) * 0.55);
+
+      // Highlighted fish glow and pulse.
+      c += lit * (base * 0.45 + vec3(0.28, 0.21, 0.09) * (0.6 + 0.4 * sin(uTime * 4.0)));
+
+      // Water: reds are absorbed first, so far fish turn blue-green before they fade out.
+      float dd = uFogDensity * uFogDensity * vDepth * vDepth;
+      vec3 fog = 1.0 - exp(-dd * vec3(1.18, 1.0, 0.9));
+      fog = max(fog, vec3(uFocus * (1.0 - lit) * 0.86));
+      c = mix(c, uFog, fog);
+      c += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;  // dither: no banding
+      gl_FragColor = vec4(c, 1.0);
     }`,
 });
 
