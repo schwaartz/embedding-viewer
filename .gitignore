@@ -1,4 +1,8 @@
-seas/
+# Built seas are ignored, except the two demo seas shipped with the repo
+# (same 1,000 English personas, seed 0), so the demo runs without a build.
+seas/*
+!seas/fishstick-en-1000/
+!seas/e5-small-en-1000/
 .venv/
 __pycache__/
 *.pyc

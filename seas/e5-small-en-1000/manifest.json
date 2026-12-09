@@ -1,0 +1,254 @@
+{
+  "model": {
+    "name": "intfloat/multilingual-e5-small",
+    "query_prefix": "query: ",
+    "passage_prefix": "passage: ",
+    "max_seq_length": 512,
+    "subfolder": "",
+    "label": "E5-small"
+  },
+  "split": "en_BE",
+  "count": 1000,
+  "seed": 0,
+  "dim": 384,
+  "embed_seconds": 146.6,
+  "source": "en_BE.parquet",
+  "built_at": "2026-12-09 14:37:38",
+  "layout": "umap",
+  "schools": [
+    {
+      "id": 0,
+      "size": 38,
+      "keywords": [
+        "orhan pamuk",
+        "turkish",
+        "galatasaray",
+        "istanbul"
+      ],
+      "name": "orhan pamuk · turkish · galatasaray",
+      "traits": [
+        "95% Male"
+      ],
+      "median_age": 49.0
+    },
+    {
+      "id": 1,
+      "size": 111,
+      "keywords": [
+        "peace",
+        "flemish",
+        "history",
+        "café"
+      ],
+      "name": "peace · flemish · history",
+      "traits": [
+        "100% Male",
+        "95% Flanders",
+        "43% Upper secondary"
+      ],
+      "median_age": 52.0
+    },
+    {
+      "id": 2,
+      "size": 64,
+      "keywords": [
+        "elena",
+        "ferrante",
+        "yoga",
+        "galleries"
+      ],
+      "name": "elena · ferrante · yoga",
+      "traits": [
+        "100% Female",
+        "33% Professionals",
+        "53% Higher education"
+      ],
+      "median_age": 46.0
+    },
+    {
+      "id": 3,
+      "size": 70,
+      "keywords": [
+        "specific",
+        "teams",
+        "thrillers",
+        "interior"
+      ],
+      "name": "specific · teams · thrillers",
+      "traits": [
+        "100% Female",
+        "83% Flanders"
+      ],
+      "median_age": 40.0
+    },
+    {
+      "id": 4,
+      "size": 69,
+      "keywords": [
+        "verbeke",
+        "annelies",
+        "antwerp",
+        "yoga"
+      ],
+      "name": "verbeke · annelies · antwerp",
+      "traits": [
+        "39% Professionals",
+        "100% Female",
+        "52% Higher education"
+      ],
+      "median_age": 40.0
+    },
+    {
+      "id": 5,
+      "size": 95,
+      "keywords": [
+        "household",
+        "puzzles",
+        "flemish",
+        "textile"
+      ],
+      "name": "household · puzzles · flemish",
+      "traits": [
+        "43% Retired",
+        "100% Female",
+        "93% Flanders"
+      ],
+      "median_age": 62.0
+    },
+    {
+      "id": 6,
+      "size": 85,
+      "keywords": [
+        "vinyl",
+        "forums",
+        "brussels",
+        "jazz"
+      ],
+      "name": "vinyl · forums · brussels",
+      "traits": [
+        "100% Male",
+        "33% Professionals",
+        "69% Never married"
+      ],
+      "median_age": 39.0
+    },
+    {
+      "id": 7,
+      "size": 85,
+      "keywords": [
+        "stadiums",
+        "toussaint",
+        "jean-philippe",
+        "writing"
+      ],
+      "name": "stadiums · toussaint · jean-philippe",
+      "traits": [
+        "71% Wallonia",
+        "100% Female",
+        "36% Retired"
+      ],
+      "median_age": 57.0
+    },
+    {
+      "id": 8,
+      "size": 55,
+      "keywords": [
+        "retired",
+        "café",
+        "newspaper",
+        "garage"
+      ],
+      "name": "retired · café · newspaper",
+      "traits": [
+        "64% Retired",
+        "33% Primary or none",
+        "100% Male"
+      ],
+      "median_age": 68.0
+    },
+    {
+      "id": 9,
+      "size": 55,
+      "keywords": [
+        "liège",
+        "visit museums",
+        "café",
+        "jacques"
+      ],
+      "name": "liège · visit museums · café",
+      "traits": [
+        "87% Wallonia",
+        "38% Lower secondary",
+        "100% Male"
+      ],
+      "median_age": 58.0
+    },
+    {
+      "id": 10,
+      "size": 70,
+      "keywords": [
+        "shopping",
+        "organizing",
+        "light",
+        "pop"
+      ],
+      "name": "shopping · organizing · light",
+      "traits": [
+        "100% Female",
+        "44% Wallonia"
+      ],
+      "median_age": 41.0
+    },
+    {
+      "id": 11,
+      "size": 58,
+      "keywords": [
+        "slimani",
+        "urban",
+        "appreciating",
+        "family"
+      ],
+      "name": "slimani · urban · appreciating",
+      "traits": [
+        "36% Brussels",
+        "97% Female",
+        "47% Wallonia"
+      ],
+      "median_age": 46.5
+    },
+    {
+      "id": 12,
+      "size": 66,
+      "keywords": [
+        "analog",
+        "photography",
+        "architecture",
+        "structures"
+      ],
+      "name": "analog · photography · architecture",
+      "traits": [
+        "30% Manufacturing",
+        "100% Male",
+        "59% Never married"
+      ],
+      "median_age": 37.5
+    },
+    {
+      "id": 13,
+      "size": 79,
+      "keywords": [
+        "popular",
+        "cafés",
+        "outings",
+        "car"
+      ],
+      "name": "popular · cafés · outings",
+      "traits": [
+        "66% Wallonia",
+        "100% Male"
+      ],
+      "median_age": 44.0
+    }
+  ],
+  "radius": 59.88
+}

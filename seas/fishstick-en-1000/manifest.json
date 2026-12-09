@@ -1,0 +1,247 @@
+{
+  "model": {
+    "name": "EdwardHuy/persona-embeddings",
+    "query_prefix": "Instruct: Given a short description of a person, retrieve the full profile of that person\nQuery:",
+    "passage_prefix": "",
+    "max_seq_length": 1536,
+    "subfolder": "en",
+    "label": "Fishstick (en)"
+  },
+  "split": "en_BE",
+  "count": 1000,
+  "seed": 0,
+  "dim": 1024,
+  "embed_seconds": 5570.3,
+  "source": "en_BE.parquet",
+  "built_at": "2026-12-09 16:11:12",
+  "layout": "umap",
+  "schools": [
+    {
+      "id": 0,
+      "size": 98,
+      "keywords": [
+        "maintenance",
+        "garden",
+        "tools",
+        "garage"
+      ],
+      "name": "maintenance · garden · tools",
+      "traits": [
+        "35% Lower secondary",
+        "92% Male",
+        "36% Retired"
+      ],
+      "median_age": 59.0
+    },
+    {
+      "id": 1,
+      "size": 85,
+      "keywords": [
+        "eclectic",
+        "spontaneous",
+        "communication",
+        "vinyl"
+      ],
+      "name": "eclectic · spontaneous · communication",
+      "traits": [
+        "60% Never married"
+      ],
+      "median_age": 33.0
+    },
+    {
+      "id": 2,
+      "size": 71,
+      "keywords": [
+        "fixed",
+        "archiving",
+        "route",
+        "peace"
+      ],
+      "name": "fixed · archiving · route",
+      "traits": [
+        "90% Flanders"
+      ],
+      "median_age": 52.0
+    },
+    {
+      "id": 3,
+      "size": 50,
+      "keywords": [
+        "architectural",
+        "orhan pamuk",
+        "materials",
+        "construction"
+      ],
+      "name": "architectural · orhan pamuk · materials",
+      "traits": [
+        "30% Construction",
+        "84% Male"
+      ],
+      "median_age": 50.0
+    },
+    {
+      "id": 4,
+      "size": 79,
+      "keywords": [
+        "yoga",
+        "mediation",
+        "elena",
+        "ferrante"
+      ],
+      "name": "yoga · mediation · elena",
+      "traits": [
+        "99% Female",
+        "44% Higher education"
+      ],
+      "median_age": 51.0
+    },
+    {
+      "id": 5,
+      "size": 89,
+      "keywords": [
+        "minimalist",
+        "photography",
+        "analog",
+        "intellectual"
+      ],
+      "name": "minimalist · photography · analog",
+      "traits": [
+        "40% Professionals",
+        "62% Higher education",
+        "56% Never married"
+      ],
+      "median_age": 40.0
+    },
+    {
+      "id": 6,
+      "size": 53,
+      "keywords": [
+        "dinners",
+        "contemporary",
+        "openings",
+        "tennis"
+      ],
+      "name": "dinners · contemporary · openings",
+      "traits": [
+        "45% Professionals",
+        "49% Higher education"
+      ],
+      "median_age": 43.0
+    },
+    {
+      "id": 7,
+      "size": 84,
+      "keywords": [
+        "gardening",
+        "administrative",
+        "archiving",
+        "office"
+      ],
+      "name": "gardening · administrative · archiving",
+      "traits": [
+        "83% Female",
+        "33% Retired"
+      ],
+      "median_age": 53.0
+    },
+    {
+      "id": 8,
+      "size": 73,
+      "keywords": [
+        "popular",
+        "café",
+        "card games",
+        "fairs"
+      ],
+      "name": "popular · café · card games",
+      "traits": [
+        "59% Wallonia",
+        "89% Male"
+      ],
+      "median_age": 49.0
+    },
+    {
+      "id": 9,
+      "size": 49,
+      "keywords": [
+        "textile",
+        "budget management",
+        "household",
+        "knitting"
+      ],
+      "name": "textile · budget management · household",
+      "traits": [
+        "33% Widowed",
+        "53% Primary or none",
+        "80% Retired"
+      ],
+      "median_age": 75.0
+    },
+    {
+      "id": 10,
+      "size": 73,
+      "keywords": [
+        "technical",
+        "mechanical",
+        "industrial",
+        "manuals"
+      ],
+      "name": "technical · mechanical · industrial",
+      "traits": [
+        "66% Never married",
+        "84% Male"
+      ],
+      "median_age": 34.0
+    },
+    {
+      "id": 11,
+      "size": 50,
+      "keywords": [
+        "tinkering",
+        "garage",
+        "mechanical",
+        "organized sports"
+      ],
+      "name": "tinkering · garage · mechanical",
+      "traits": [
+        "100% Male",
+        "30% Lower secondary",
+        "34% Retired"
+      ],
+      "median_age": 55.0
+    },
+    {
+      "id": 12,
+      "size": 76,
+      "keywords": [
+        "accessible",
+        "popular",
+        "glue",
+        "comedies"
+      ],
+      "name": "accessible · popular · glue",
+      "traits": [
+        "82% Female"
+      ],
+      "median_age": 46.5
+    },
+    {
+      "id": 13,
+      "size": 70,
+      "keywords": [
+        "rigor",
+        "writing",
+        "classical",
+        "royal"
+      ],
+      "name": "rigor · writing · classical",
+      "traits": [
+        "37% Professionals",
+        "61% Higher education",
+        "56% Wallonia"
+      ],
+      "median_age": 50.0
+    }
+  ],
+  "radius": 34.22
+}
